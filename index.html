@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube TV plan comparison</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="vue.js"></script><script defer src="data.js"></script><script defer src="app.js?v=defaults-4"></script>
+</head>
+<body>
+<div id="app" v-cloak>
+<main class="wrap">
+<section class="intro">
+<div><h1>Compare YouTube TV plans</h1>
+<p>Compare up to four plans or channel groups side by side.</p></div>
+<div class="actions"><button class="visit" v-if="chosen.length<4" @click="choose(-2)">+ Add plan</button><button class="primary" @click="choose(-1)"><icon n="sliders"></icon> Choose plans ({{chosen.length}}/4)</button></div>
+</section>
+<section class="cards" :style="{'--size':selected.length}">
+<article v-for="(p,i) in selected" :key="p.id" :style="{'--color':p.color}">
+<div class="details">
+<button class="swap" @click="choose(i)" :aria-label="'Change '+p.name+' plan'">{{p.name}} <icon n="down"></icon></button>
+<div class="price"><template v-if="p.price">${{p.price}}<small>/mo</small></template><template v-else>N/A</template></div>
+<div class="count"><icon n="tv"></icon> {{p.ids.length}} channels</div>
+<svg class="art" viewBox="0 0 150 120" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+<defs><pattern :id="'dots'+i" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="currentColor" stroke="none"/></pattern></defs>
+<ellipse cx="88" cy="70" rx="56" ry="41" :fill="'url(#dots'+i+')'" stroke="none" opacity=".28"/>
+<g stroke-width="3"><path d="M117 19v12m-6-6h12M21 77v9m-4-4.5h8M30 25l5 5m2-13 2 7m-16 10 7 1"/>
+<g v-if="p.id===0" transform="rotate(-9 75 60)">
+<rect x="37" y="34" width="86" height="58" rx="8" fill="currentColor"/>
+<rect x="32" y="29" width="86" height="58" rx="8" fill="white"/>
+<rect x="39" y="36" width="72" height="44" rx="3" fill="currentColor" fill-opacity=".13" stroke-width="2"/>
+<path d="M68 46v24l20-12z" fill="currentColor"/><path d="M60 92l-6 8m42-8 5 8" stroke-width="5"/></g>
+<g v-else-if="p.name.startsWith('Sports')" transform="rotate(-32 75 60)">
+<path d="M17 60Q75 -8 133 60Q75 128 17 60Z" fill="currentColor" transform="translate(1 5)"/>
+<path d="M17 60Q75 -8 133 60Q75 128 17 60Z" fill="white"/>
+<path d="M40 40q12 20 0 40M110 40q-12 20 0 40" stroke-width="7"/>
+<path d="M50 35q14 25 0 50Q75 103 100 85q-14-25 0-50Q75 17 50 35" fill="currentColor" fill-opacity=".15" stroke="none"/>
+<path d="M55 56h40m-34-6v12m9-12v12m10-12v12m9-12v12"/></g>
+<g v-else transform="rotate(-8 75 60)">
+<rect x="41" y="50" width="80" height="52" rx="5" fill="currentColor"/>
+<rect x="36" y="46" width="80" height="52" rx="5" fill="white"/>
+<path d="M37 62h78M38 46l76-17-3-15-76 17z" fill="white"/>
+<path d="M49 46l-4 16h12l4-16m14 0-4 16h12l4-16m14 0-4 16h12l4-16M49 28l8 13 12-3-8-13m14-3 8 13 12-3-8-13" fill="currentColor"/>
+<path d="M70 70v20l17-10z" fill="currentColor"/></g>
+</g></svg>
+</div>
+<div class="logos"><img v-for="id in p.featured" :src="'logos/'+logoId(id)+'.webp'" :alt="networks[id]" :title="networks[id]"><span>+{{p.ids.length-p.featured.length}}</span></div>
+</article>
+</section>
+<section class="lineup">
+<div class="heading"><h2>Channel lineup</h2><span class="badge" aria-live="polite">{{rows.length}}</span>
+<div class="toggles" v-if="allGroups">
+<label class="toggle"><input type="checkbox" v-model="includedOnly"><i></i>Included only</label>
+<label class="toggle"><input type="checkbox" v-model="hideShared"><i></i>Hide shared</label>
+</div></div>
+<div class="filters">
+<label class="search"><icon n="search"></icon><input type="search" placeholder="Search channels" aria-label="Search channels" v-model="query"></label>
+<label class="select"><icon n="grid"></icon>{{category}}<icon n="down"></icon><select v-model="category" aria-label="Channel group"><option v-for="c in categories">{{c}}</option></select></label>
+<button class="favorite" :aria-pressed="only" @click="only=!only"><icon n="star"></icon> Favorites {{favorites.length||''}}</button>
+</div>
+<div class="scroll">
+<table :style="{'--cols':selected.length}"><thead><tr><th><button @click="sort=(sort+1)%3">Channel <icon :n="['sort','up','down'][sort]"></icon></button></th>
+<th v-for="p in selected"><span class="dot" :style="{background:p.color}"></span><span class="full">{{p.name}}</span><abbr :title="p.name">{{p.short}}</abbr></th></tr></thead>
+<tbody><tr v-for="id in rows" :key="id"><th scope="row"><div class="network"><button :aria-label="'Favorite '+networks[id]" :aria-pressed="favorites.includes(id)" @click="star(id)"><icon n="star"></icon></button><img :src="'logos/'+logoId(id)+'.webp'" :alt="''"><span>{{networks[id]}}<small>{{groupOf[id] || "Spanish Plan"}}</small></span></div></th>
+<td v-for="p in selected"><span v-if="p.ids.includes(id)" class="yes" aria-label="Included"><icon n="check"></icon></span><span v-else class="no" aria-label="Not included">–</span></td></tr></tbody></table>
+</div>
+<div v-if="!rows.length" class="empty">{{only && !favorites.length?'Select the star beside a channel to save it here.':'No channels match these filters.'}} <button @click="reset">Clear filters</button></div>
+</section>
+<footer>December 2026 · U.S. monthly prices before tax · Channels vary by area. <a :href="url" target="_blank">Check your ZIP code ↗</a></footer>
+</main>
+<dialog ref="picker" class="picker"><div class="heading"><h2>{{slot===-2?'Add a plan':slot<0?'Choose plans':'Change plan'}}</h2><button class="close" @click="$refs.picker.close()">×</button></div>
+<p>{{slot===-2?'Select a plan or group to add.':slot<0?draft.length===4?'Four selected. Deselect one to switch plans.':'Select up to four plans or groups.':'Choose a replacement for '+selected[slot]?.name+'.'}}</p>
+<div class="options" ref="list"><button v-for="p in plans" class="option" :disabled="slot===-2?chosen.includes(p.id):slot>=0?chosen.includes(p.id)&&chosen[slot]!==p.id:!draft.includes(p.id)&&draft.length>=4" :aria-pressed="draft.includes(p.id)" @click="pick(p.id)">
+<span class="box"><icon n="check"></icon></span>{{p.name}}<b>{{p.price ? "$"+p.price+"/mo" : "N/A"}}</b></button></div>
+<button v-if="slot===-1" class="primary apply" :disabled="!draft.length" @click="apply">Compare selected ({{draft.length}})</button>
+</dialog>
+</div></body></html>
+
+
+
